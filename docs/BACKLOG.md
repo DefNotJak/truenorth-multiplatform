@@ -179,6 +179,20 @@ number. If it works, item 3 is finished.
 
 ## Unscheduled
 
+- **App Store description still says test scores stay on the device.** Under a
+  heading called PRIVACY: "We never sell your data, and your quiz scores stay
+  on your device." Untrue since cross-device sync shipped, which is in 1.0
+  build 6. Raised before release on 2026-12-15 and the owner decided to ship
+  anyway, knowingly: the Description cannot be edited without a new version,
+  a new version needs a new build, and the last review took 23 days. The
+  privacy policy, which is the binding document and the one the listing links
+  to, was corrected the same day and is accurate. **Fix this sentence in the
+  same pass as the next iOS build, whatever that build is for.** Replacement
+  text, already drafted: "No ads. No third-party analytics or trackers. We
+  never sell your data. Your test history is saved to your account so it
+  follows you when you change phone, and you can delete your account and
+  everything in it from inside the app at any time." Promotional Text is
+  editable without review in the meantime if the sync is worth announcing.
 - **Xcode must be on the iOS 27 SDK before the next upload after April 2027.**
   Apple warning ITMS-90725 on build 6, received 2026-11-21: the delivery
   succeeded, but from April 2027 App Store Connect refuses any binary built
