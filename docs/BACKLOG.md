@@ -215,8 +215,6 @@ number. If it works, item 3 is finished.
   **Do not enable version-update PRs**: Kotlin, Compose Multiplatform and AGP
   are tightly version-locked here, so the PRs would break the build and get
   ignored.
-- **Play listing says "580+", iOS says 589.** Accurate but inconsistent. Worth
-  aligning next time the Play listing is edited.
 - **Em dashes in shipped copy.** Hundreds across question explanations and the
   Info screen. The owner's no-em-dash rule was stated for written output to him;
   whether it extends to app copy has never been decided. Ask before touching
