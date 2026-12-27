@@ -186,8 +186,10 @@ number. If it works, item 3 is finished.
   for a returning user. The Android `MigrationTest` ran on an emulator only; run
   it on the Galaxy A5 too.
 - **New store screenshot for the free tier.** The current one reads "1 Free Test
-  Daily" and shows the old Settings text. It was removed from the landing page on
-  2026-12-27 but is still in the Play listing, and probably in the App Store one.
+  Daily" and shows the old Settings text. A replacement for the Play listing is
+  ready, `store_03_freetier_2027.png` in the marketing folder, and the owner
+  uploads it with 1.0.9. The App Store set does not mention the limit. The landing
+  page dropped the old picture on 2026-12-27 and can use the new one.
 - **Deleting an account erases the data before checking the sign-in is recent.**
   If Firebase then asks for the password, the data is already gone and the account
   is not. People who signed in with Google or Apple are also asked for a password
