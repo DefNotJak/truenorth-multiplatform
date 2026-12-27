@@ -179,15 +179,6 @@ number. If it works, item 3 is finished.
 
 ## Unscheduled
 
-### Android: shrink and obfuscate the release build (Google deadline February 2027)
-
-Play Console, Production, says "DEX code optimization is below our threshold",
-obfuscation 0%, fix by February 2027, for 50 (1.0.8). It warns that visibility
-and publishing can suffer after that. The native Android `build.gradle.kts` never
-turns on R8 (`isMinifyEnabled`), so 1.0.9 has the same problem. Turning it on can
-break Firestore, Room and billing at runtime without failing the build, so it
-needs its own release and a full check on a phone. Seen 2026-12-27.
-
 - **Test the guest flow end to end on real devices.** Debug builds cannot reach
   Firebase, so guest start, linking, signing in to an existing account and buying
   as a guest have only been covered by unit tests. Android: from the internal

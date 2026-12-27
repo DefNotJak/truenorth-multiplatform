@@ -6,7 +6,7 @@ from memory. If the code and this document disagree, that is a bug in one of
 them, and the disagreement should be resolved explicitly rather than guessed at.
 
 Last verified against the codebase: **2026-12-27**, for the guest mode change
-(iOS 1.1 build 7, Android 1.0.9). Sections not touched by it were last verified
+(iOS 1.1 build 7, Android 1.0.10). Sections not touched by it were last verified
 on 2026-10-18, commit `4d2eaf4`.
 
 Everything below was read out of the source, not recalled.
@@ -203,6 +203,16 @@ Per-category decks. Which cards have been seen is stored per account.
 
 Starring a question while unsubscribed routes to the paywall rather than
 silently failing.
+
+### Progress (free)
+
+Overall numbers, a bar per category, and "Score Over Time". The chart has one dot
+per finished test, evenly spaced, oldest on the left. Each dot shows its score and
+is green at 75% or more, red below. The date is written under the first test of
+each day. Percentages are on the left and the 75% pass mark is a dashed line. It
+shows the last 30 tests, scrolls sideways when they do not fit, and opens on the
+newest. A screen reader hears the scores and dates as a list. With fewer than two
+tests it asks for another one instead.
 
 ### Settings
 
@@ -702,6 +712,10 @@ Accepted.
 
 ## 11. Platform-specific gotchas
 
+- **The native Android release build is shrunk by R8 from 1.0.10.** Debug builds
+  are not, so a missing keep rule only shows up in a release build. Code that is
+  reached by name at runtime can fail there without a build error. Test sign-in,
+  history and a pass from the internal testing track before every production release.
 - **The Xcode project uses `PBXFileSystemSynchronizedRootGroup`.** Any file
   dropped into `iosApp/iosApp/` is automatically in the target with no
   `project.pbxproj` entry. Never use File then Add Files there; just put the file

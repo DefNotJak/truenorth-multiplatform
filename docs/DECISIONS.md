@@ -659,3 +659,12 @@ CI item in `docs/BACKLOG.md`.
 This release goes out in January 2027, so "current as of 2026" in the test guide
 and "2026" in the store listings became 2027. Dates that record something that
 happened in 2026, such as the Governor General's installation, stay.
+
+### The progress chart labels every test and spaces them evenly
+*2026-12-27, after the owner found a bare line with dots impossible to read*
+
+Each dot now carries its score, with the date under the first test of each day.
+Tests are evenly spaced rather than placed by date, because three tests in one
+evening would land on top of each other after a week away. Limited to the last 30,
+with sideways scrolling, so labels never have to shrink or be skipped. No chart
+library: the drawing is small and the app takes no new dependencies lightly.

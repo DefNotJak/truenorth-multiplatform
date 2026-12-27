@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -275,65 +274,6 @@ private fun CategoryBarChart(breakdown: List<CategoryBreakdown>, onCategoryClick
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ScoreLineChart(history: List<ScorePoint>) {
-    if (history.size < 2) {
-        Text(
-            text = "Take another practice test to see your score trend.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        return
-    }
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.surfaceVariant
-    val passColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(160.dp)
-    ) {
-        val leftPadding = 4.dp.toPx()
-        val chartWidth = size.width - leftPadding * 2
-        val chartHeight = size.height - 8.dp.toPx()
-
-        fun yFor(percent: Int): Float = chartHeight - (chartHeight * (percent / 100f))
-
-        // Gridlines at 0 / 25 / 50 / 75 / 100
-        listOf(0, 25, 50, 75, 100).forEach { mark ->
-            val y = yFor(mark)
-            drawLine(
-                color = if (mark == PASS_THRESHOLD_PERCENT) passColor else gridColor,
-                start = Offset(leftPadding, y),
-                end = Offset(leftPadding + chartWidth, y),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = if (mark == PASS_THRESHOLD_PERCENT) {
-                    PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
-                } else null
-            )
-        }
-
-        val stepX = if (history.size > 1) chartWidth / (history.size - 1) else 0f
-        val points = history.mapIndexed { index, point ->
-            Offset(leftPadding + stepX * index, yFor(point.percent))
-        }
-
-        for (i in 0 until points.size - 1) {
-            drawLine(
-                color = lineColor,
-                start = points[i],
-                end = points[i + 1],
-                strokeWidth = 3.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-        points.forEach { point ->
-            drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
         }
     }
 }

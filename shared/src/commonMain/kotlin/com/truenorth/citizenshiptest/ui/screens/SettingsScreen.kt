@@ -83,7 +83,7 @@ internal fun formatDateUtc(millis: Long): String {
     return "${monthAbbreviations[date.monthNumber - 1]} ${date.dayOfMonth}, ${date.year}"
 }
 
-private fun formatDateLocal(millis: Long): String {
+internal fun formatDateLocal(millis: Long): String {
     val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).date
     return "${monthAbbreviations[date.monthNumber - 1]} ${date.dayOfMonth}, ${date.year}"
 }
