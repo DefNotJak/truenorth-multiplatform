@@ -4,6 +4,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class FavoriteQuestionsRepository(uid: String) {
@@ -13,7 +14,7 @@ class FavoriteQuestionsRepository(uid: String) {
         (snapshot.get<List<Long>?>("favoriteQuestionIds") ?: emptyList())
             .map { it.toInt() }
             .toSet()
-    }
+    }.catch { }
 
     suspend fun setFavorite(questionId: Int, isFavorite: Boolean) {
         val update = if (isFavorite) {

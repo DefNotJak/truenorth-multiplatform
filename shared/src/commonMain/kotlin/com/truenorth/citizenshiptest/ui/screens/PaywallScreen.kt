@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.truenorth.citizenshiptest.data.BillingProducts
 import com.truenorth.citizenshiptest.data.ProductPrice
+import com.truenorth.citizenshiptest.data.UsageState
+import com.truenorth.citizenshiptest.data.paywallIntro
 
 internal data class PricingPlan(
     val productId: String,
@@ -95,7 +99,7 @@ private data class ComparisonRow(
 )
 
 private val comparisonRows = listOf(
-    ComparisonRow(feature = "Practice Tests", freeIncluded = true, freeNote = "Limited per day", paidNote = "Unlimited"),
+    ComparisonRow(feature = "Practice Tests", freeIncluded = true, freeNote = "${UsageState.DAILY_LIMIT} per day", paidNote = "Unlimited"),
     ComparisonRow(feature = "Flash Cards, all categories", freeIncluded = true),
     ComparisonRow(feature = "Progress tracking", freeIncluded = true),
     ComparisonRow(feature = "Test date countdown", freeIncluded = true),
@@ -109,6 +113,9 @@ private val comparisonRows = listOf(
 @Composable
 fun PaywallScreen(
     productPrices: Map<String, ProductPrice>,
+    freeTestsRemaining: Int,
+    isGuest: Boolean,
+    notice: String?,
     onSelectPlan: (String) -> Unit,
     onClose: () -> Unit
 ) {
@@ -131,7 +138,10 @@ fun PaywallScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { PaywallHeader() }
+            item { PaywallHeader(freeTestsRemaining) }
+            if (notice != null) {
+                item { PaywallNotice(notice) }
+            }
             item { ComparisonTable() }
             if (plans.isEmpty()) {
                 item { BillingUnavailableNotice() }
@@ -143,7 +153,7 @@ fun PaywallScreen(
                     )
                 }
             }
-            item { FinePrint() }
+            item { FinePrint(isGuest) }
         }
     }
 }
@@ -161,8 +171,34 @@ private fun BillingUnavailableNotice() {
     }
 }
 
+/** For someone who signed in to buy a pass and turned out to have one already. */
 @Composable
-private fun PaywallHeader() {
+fun AlreadyHasPassDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("You already have a pass") },
+        text = { Text("Your account already has full access, so you haven't been charged. Settings shows when it ends.") },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Start studying")
+            }
+        }
+    )
+}
+
+@Composable
+private fun PaywallNotice(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun PaywallHeader(freeTestsRemaining: Int) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Icon(
             imageVector = Icons.Filled.WorkspacePremium,
@@ -178,7 +214,7 @@ private fun PaywallHeader() {
             textAlign = TextAlign.Center
         )
         Text(
-            text = "You've used today's free practice test. Come back tomorrow for another, or get unlimited access with a prepaid pass.",
+            text = paywallIntro(freeTestsRemaining, UsageState.DAILY_LIMIT),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -314,10 +350,15 @@ private fun PlanCard(plan: PricingPlan, onSelect: () -> Unit) {
 }
 
 @Composable
-private fun FinePrint() {
+private fun FinePrint(isGuest: Boolean) {
+    val payment = "One-time payment. Passes do not auto-renew, so no surprise charges."
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Text(
-            text = "One-time payment. Passes do not auto-renew — no surprise charges.",
+            text = if (isGuest) {
+                "$payment You'll sign in first, so your pass is saved to your account and you keep it if you change phone."
+            } else {
+                payment
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

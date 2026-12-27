@@ -270,7 +270,7 @@ private fun DisclaimerCard() {
     ) {
         Text(
             text = buildAnnotatedString {
-                append("TrueNorth is an independent study app and is not affiliated with, endorsed by, or officially connected to the Government of Canada or Immigration, Refugees and Citizenship Canada (IRCC). IRCC rules and test format can change. This summary is current as of 2026. Always check ")
+                append("TrueNorth is an independent study app and is not affiliated with, endorsed by, or officially connected to the Government of Canada or Immigration, Refugees and Citizenship Canada (IRCC). IRCC rules and test format can change. This summary is current as of 2027. Always check ")
                 withLink(
                     LinkAnnotation.Url(
                         url = OFFICIAL_TEST_INFO_URL,

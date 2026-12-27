@@ -4,6 +4,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class FlashcardReviewRepository(uid: String) {
@@ -13,7 +14,7 @@ class FlashcardReviewRepository(uid: String) {
         (snapshot.get<List<Long>?>("reviewedFlashcardIds") ?: emptyList())
             .map { it.toInt() }
             .toSet()
-    }
+    }.catch { }
 
     suspend fun markReviewed(questionId: Int) {
         docRef.set(mapOf("reviewedFlashcardIds" to FieldValue.arrayUnion(questionId.toLong())), merge = true)

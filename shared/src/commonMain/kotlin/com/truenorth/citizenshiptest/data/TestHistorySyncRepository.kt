@@ -6,8 +6,15 @@ import com.truenorth.citizenshiptest.data.db.SyncStateEntity
 import com.truenorth.citizenshiptest.data.db.TestAttemptDao
 import com.truenorth.citizenshiptest.data.db.TestAttemptEntity
 import dev.gitlive.firebase.Firebase
+import dev.gitlive.firebase.FirebaseException
 import dev.gitlive.firebase.firestore.firestore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
+
+// Offline, a Firestore write waits for the network instead of failing.
+private const val SIGN_OUT_UPLOAD_TIMEOUT_MILLIS = 10_000L
 
 /**
  * Mirrors local test history to Firestore and restores it on a new device.
@@ -26,6 +33,7 @@ import kotlin.time.Clock
  */
 class TestHistorySyncRepository(
     private val uid: String,
+    private val isGuest: Boolean,
     private val dao: TestAttemptDao
 ) {
     private val userDoc = Firebase.firestore.collection("users").document(uid)
@@ -44,6 +52,17 @@ class TestHistorySyncRepository(
      */
     private var hasRestored = false
 
+    /**
+     * Whether this user has taken ownership of the local rows in this session.
+     *
+     * [uploadPending] is also called when the app resumes, and that can run
+     * before [syncForSignedInUser] gets going. Without this it would upload the
+     * previous user's leftovers into the account that has just signed in,
+     * moments before the claim wiped them.
+     */
+    private var hasClaimed = false
+    private val claimMutex = Mutex()
+
     private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
     /**
@@ -51,7 +70,8 @@ class TestHistorySyncRepository(
      * safe.
      *
      * Ownership first: if the local database belongs to a different account,
-     * clear it before anything can upload it into this one. Then restore, so a
+     * clear it before anything can upload it into this one. (A guest's history
+     * is kept.) Then restore, so a
      * new device has history before the user looks at it. Then upload, which is
      * what carries an existing user's local-only history into the cloud for the
      * first time. Then the missed-question set, which is derived from whatever
@@ -65,31 +85,48 @@ class TestHistorySyncRepository(
     }
 
     /**
-     * Wipes local history if it belongs to someone else, then records this
-     * account as its owner.
+     * Wipes local history if it belongs to a different account, then records
+     * this one as its owner. A guest's history is kept instead and uploaded to
+     * the account they signed in to. The rule itself is in [claimLocalHistory].
      *
-     * Without this, two people sharing a device would merge into one history,
-     * and the merge would be permanent because the second person's upload would
-     * write the first person's attempts into their cloud account. See
-     * [SyncStateEntity].
+     * Without the wipe, two people sharing a device would merge into one
+     * history, and the merge would be permanent because the second person's
+     * upload would write the first person's attempts into their cloud account.
+     * See [SyncStateEntity].
      *
      * The cost, stated plainly: if the first person had attempts that never
-     * reached the cloud, this destroys them. They cannot be rescued first,
+     * reached the cloud, this destroys them. They cannot be rescued here,
      * because by the time this runs the session belongs to the second person
      * and the rules correctly refuse to let them write to the first person's
-     * document. The alternative is worse in kind rather than degree: leaving
-     * the rows in place pushes one person's history permanently into another
-     * person's account. Local loss of data that failed to sync beats silent
-     * cross-account contamination.
+     * document. That is why signing out goes through [uploadBeforeSignOut]
+     * first. The alternative to wiping is worse in kind rather than degree:
+     * leaving the rows in place pushes one person's history permanently into
+     * another person's account. Local loss of data that failed to sync beats
+     * silent cross-account contamination.
      */
-    private suspend fun claimLocalDatabase() {
-        val previousOwner = dao.getOwnerUid()
-        if (previousOwner != null && previousOwner != uid) {
-            dao.deleteAllCategoryStats()
-            dao.deleteAllAttempts()
-            dao.deleteAllQuestionResults()
+    private suspend fun claimLocalDatabase() = claimMutex.withLock {
+        if (!hasClaimed) {
+            claimLocalHistory(dao, uid, isGuest)
+            hasClaimed = true
         }
-        dao.setSyncState(SyncStateEntity(ownerUid = uid))
+    }
+
+    /**
+     * Last chance to save test history before the next guest's claim wipes it.
+     *
+     * @return false if something on this device still has no copy in the cloud,
+     *   in which case the caller has to ask before signing out.
+     */
+    suspend fun uploadBeforeSignOut(): Boolean {
+        withTimeoutOrNull(SIGN_OUT_UPLOAD_TIMEOUT_MILLIS) {
+            try {
+                uploadPending()
+                syncMissedQuestionIds()
+            } catch (e: FirebaseException) {
+                // The count below is what decides.
+            }
+        }
+        return dao.getUnsyncedAttempts().isEmpty()
     }
 
     /**
@@ -101,6 +138,7 @@ class TestHistorySyncRepository(
      * one stopped.
      */
     suspend fun uploadPending() {
+        claimLocalDatabase()
         for (attempt in dao.getUnsyncedAttempts()) {
             val stats = dao.getCategoryStatsForAttempt(attempt.id)
             val documentId = attemptDocumentId(

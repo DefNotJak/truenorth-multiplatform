@@ -4,6 +4,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class QuestionReportRepository(private val uid: String) {
@@ -15,7 +16,7 @@ class QuestionReportRepository(private val uid: String) {
         (snapshot.get<List<Long>?>("reportedQuestionIds") ?: emptyList())
             .map { it.toInt() }
             .toSet()
-    }
+    }.catch { }
 
     // Batched so the new report doc and the user's reportedQuestionIds flag land
     // atomically - two independent writes here could otherwise race the same way

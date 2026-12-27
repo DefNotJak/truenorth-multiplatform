@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.Button
@@ -65,64 +67,46 @@ fun PrivacyConsentDialog(onAgree: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier.size(72.dp).background(CanadaRed, CircleShape),
-                    contentAlignment = Alignment.Center
+                // The text scrolls and the checkbox and button below do not. On a
+                // small phone everything together is taller than the screen, and
+                // nobody can get past this dialog without reaching the button. The links
+                // to what they are agreeing to stay visible for the same reason.
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PrivacyTip,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.size(36.dp)
+                    Box(
+                        modifier = Modifier.size(72.dp).background(CanadaRed, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PrivacyTip,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = "Your Privacy Matters",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Before you get started, here's what we do with your data:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        ConsentBullet("No account needed. Your study activity (test results, favourites, flash cards, test date) is saved online under an anonymous ID.")
+                        ConsentBullet("If you create an account, we also store your email, and you can get your activity back on a new phone.")
+                        ConsentBullet("No ads. No third-party analytics or trackers. We never sell your data.")
+                    }
                 }
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = "Your Privacy Matters",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Before you get started, here's what we do with your data:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ConsentBullet("We collect your email (to sign you in) and basic study activity - favourites, flashcard progress, and test usage - to power those features.")
-                    ConsentBullet("Your quiz scores and history stay on your device. We never see them.")
-                    ConsentBullet("No ads. No third-party analytics or trackers. We never sell your data.")
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        append("Read the full ")
-                        withLink(
-                            LinkAnnotation.Url(
-                                url = PRIVACY_POLICY_URL,
-                                styles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-                            )
-                        ) {
-                            append("Privacy Policy")
-                        }
-                        append(" and ")
-                        withLink(
-                            LinkAnnotation.Url(
-                                url = TERMS_OF_SERVICE_URL,
-                                styles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-                            )
-                        ) {
-                            append("Terms of Service")
-                        }
-                        append(".")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -130,7 +114,26 @@ fun PrivacyConsentDialog(onAgree: () -> Unit) {
                 ) {
                     Checkbox(checked = checked, onCheckedChange = { checked = it })
                     Text(
-                        text = "I have read and agree to the Privacy Policy and Terms of Service",
+                        text = buildAnnotatedString {
+                            append("I have read and agree to the ")
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = PRIVACY_POLICY_URL,
+                                    styles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                                )
+                            ) {
+                                append("Privacy Policy")
+                            }
+                            append(" and ")
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = TERMS_OF_SERVICE_URL,
+                                    styles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                                )
+                            ) {
+                                append("Terms of Service")
+                            }
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

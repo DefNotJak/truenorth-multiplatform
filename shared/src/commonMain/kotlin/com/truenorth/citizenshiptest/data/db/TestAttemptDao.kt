@@ -50,6 +50,10 @@ interface TestAttemptDao {
     @Query("UPDATE test_attempts SET syncedAtMillis = :syncedAtMillis WHERE id = :id")
     suspend fun markAttemptSynced(id: Long, syncedAtMillis: Long)
 
+    /** So a guest's attempts upload again, this time to the account they signed in to. */
+    @Query("UPDATE test_attempts SET syncedAtMillis = NULL")
+    suspend fun markAllAttemptsUnsynced()
+
     @Query("SELECT * FROM category_stats WHERE attemptId = :attemptId")
     suspend fun getCategoryStatsForAttempt(attemptId: Long): List<CategoryStatEntity>
 

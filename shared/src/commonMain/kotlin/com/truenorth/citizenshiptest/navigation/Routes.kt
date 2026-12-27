@@ -18,6 +18,7 @@ object Routes {
     const val INFO = "info"
     const val SETTINGS = "settings"
     const val PAYWALL = "paywall"
+    const val SIGN_IN = "sign_in"
 
     fun flashcardDeck(category: Category) = "flashcard_deck/${category.name}"
 }

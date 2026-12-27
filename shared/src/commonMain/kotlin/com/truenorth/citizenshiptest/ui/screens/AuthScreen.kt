@@ -66,7 +66,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.gitlive.firebase.FirebaseNetworkException
 import dev.gitlive.firebase.auth.FirebaseAuthInvalidCredentialsException
 import dev.gitlive.firebase.auth.FirebaseAuthInvalidUserException
 import dev.gitlive.firebase.auth.FirebaseAuthUserCollisionException
@@ -84,8 +86,15 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AuthScreen(authRepository: AuthRepository) {
-    var isSignUp by rememberSaveable { mutableStateOf(false) }
+fun AuthScreen(
+    authRepository: AuthRepository,
+    message: String? = null,
+    startWithSignUp: Boolean = false,
+    closeLabel: String = "Not now",
+    onClose: () -> Unit
+) {
+    var isSignUp by rememberSaveable { mutableStateOf(startWithSignUp) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
@@ -148,14 +157,6 @@ fun AuthScreen(authRepository: AuthRepository) {
             try {
                 if (isSignUp) {
                     authRepository.signUp(email.trim(), password)
-                    // Best-effort - a failure here shouldn't block account
-                    // creation, since the account itself already succeeded.
-                    try {
-                        authRepository.sendEmailVerification()
-                        snackbarHostState.showSnackbar("Account created! We sent a verification link to ${email.trim()}.")
-                    } catch (e: Exception) {
-                        snackbarHostState.showSnackbar("Account created, but the verification email couldn't be sent. You can resend it from Settings.")
-                    }
                 } else {
                     authRepository.signIn(email.trim(), password)
                 }
@@ -173,13 +174,19 @@ fun AuthScreen(authRepository: AuthRepository) {
         isLoading = true
         scope.launch {
             try {
-                authRepository.signInWithApple(appleSignIn.requestCredential())
+                authRepository.signInWithApple(
+                    requestCredential = { appleSignIn.requestCredential() },
+                    onConfirmAgain = {
+                        infoMessage = "You already have an account. Confirm with Apple once more to sign in to it."
+                    }
+                )
             } catch (e: AppleSignInCancelled) {
                 // Backing out of the sheet is a decision, not a failure.
             } catch (e: Exception) {
                 errorMessage = friendlyAuthErrorMessage(e)
             } finally {
                 isLoading = false
+                infoMessage = null
             }
         }
     }
@@ -269,9 +276,14 @@ fun AuthScreen(authRepository: AuthRepository) {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = if (isSignUp) "Create an account to get started" else "Sign in to track your progress",
+                    text = message ?: if (isSignUp) {
+                        "Create an account to keep your progress if you change phone"
+                    } else {
+                        "Sign in to pick up where you left off"
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
 
@@ -432,6 +444,14 @@ fun AuthScreen(authRepository: AuthRepository) {
                 )
             }
 
+            if (infoMessage != null) {
+                Text(
+                    text = infoMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+
             if (errorMessage != null) {
                 Text(
                     text = errorMessage.orEmpty(),
@@ -478,6 +498,15 @@ fun AuthScreen(authRepository: AuthRepository) {
                     Text("Forgot password?")
                 }
             }
+
+            // Hidden with the header while typing, for the same reason: on a
+            // 640dp screen the form needs the room. Disabled while a sign-in is
+            // running, because leaving would not stop it.
+            if (!keyboardVisible) {
+                TextButton(onClick = onClose, enabled = !isLoading) {
+                    Text(closeLabel)
+                }
+            }
         }
     }
 }
@@ -491,6 +520,9 @@ internal fun passwordComplexityError(password: String): String? {
     }
 }
 
+internal const val PURCHASE_SIGN_IN_MESSAGE =
+    "Sign in to buy a pass. It's saved to your account, so you keep it if you change phone."
+
 internal fun friendlyAuthErrorMessage(e: Exception): String {
     // Type-based, not error-code-string-based - GitLive's Firebase SDK exposes a
     // real typed exception hierarchy, and the underlying platform SDK's raw error
@@ -500,6 +532,7 @@ internal fun friendlyAuthErrorMessage(e: Exception): String {
         is FirebaseAuthUserCollisionException -> "An account already exists with that email."
         is FirebaseAuthWeakPasswordException -> "Password should be at least 6 characters."
         is FirebaseAuthInvalidUserException -> "No account found with that email."
+        is FirebaseNetworkException -> "No internet connection. Check it and try again."
         else -> "Something went wrong. Please try again."
     }
 }

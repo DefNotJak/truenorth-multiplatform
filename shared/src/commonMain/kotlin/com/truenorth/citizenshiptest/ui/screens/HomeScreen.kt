@@ -76,6 +76,8 @@ fun HomeScreen(
     isDataLoaded: Boolean,
     hasActiveSubscription: Boolean,
     missedQuestionCount: Int,
+    isGuest: Boolean,
+    onSignIn: () -> Unit,
     onSetTestDate: (Long) -> Unit,
     onOnboardingCompleted: () -> Unit,
     onPrivacyConsentGiven: () -> Unit,
@@ -153,6 +155,8 @@ fun HomeScreen(
                     }
                 )
                 onboardingPhase == OnboardingPhase.INTRO -> OnboardingDialog(
+                    showSignInLink = isGuest,
+                    onSignIn = onSignIn,
                     onSetTestDate = onSetTestDate,
                     onDone = {
                         onboardingPhase = OnboardingPhase.TUTORIAL

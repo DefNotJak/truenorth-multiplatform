@@ -59,6 +59,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.truenorth.citizenshiptest.data.ThemeMode
 import com.truenorth.citizenshiptest.data.UsageState
+import com.truenorth.citizenshiptest.data.freeTestsLeftLabel
 import com.truenorth.citizenshiptest.data.rememberAppVersionLabel
 import dev.gitlive.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import kotlin.time.Instant
@@ -106,6 +107,7 @@ private sealed class DeleteAccountDialog {
     data object None : DeleteAccountDialog()
     data object Confirm : DeleteAccountDialog()
     data object Loading : DeleteAccountDialog()
+    data object UnsavedTests : DeleteAccountDialog()
     data class Reauth(val error: String? = null) : DeleteAccountDialog()
 }
 
@@ -128,9 +130,13 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onBack: () -> Unit,
     onUpgradeClick: () -> Unit,
+    isGuest: Boolean,
     userEmail: String?,
     isEmailVerified: Boolean,
-    onSignOut: () -> Unit,
+    onSignInClick: () -> Unit,
+    // Returns false without signing out when tests on this device are not saved
+    // online yet and force is false.
+    onSignOut: suspend (force: Boolean) -> Boolean,
     usageState: UsageState,
     onSetTestDate: (Long?) -> Unit,
     onDeleteAccount: suspend () -> Unit,
@@ -141,6 +147,7 @@ fun SettingsScreen(
     var dialog by remember { mutableStateOf<DeleteAccountDialog>(DeleteAccountDialog.None) }
     var reauthPassword by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
+    var isSigningOut by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val appVersionLabel = rememberAppVersionLabel()
@@ -168,6 +175,15 @@ fun SettingsScreen(
             scope.launch {
                 snackbarHostState.showSnackbar("No email app found. Reach us at $FEEDBACK_EMAIL")
             }
+        }
+    }
+
+    fun signOut(force: Boolean) {
+        scope.launch {
+            isSigningOut = true
+            dialog = DeleteAccountDialog.None
+            if (!onSignOut(force)) dialog = DeleteAccountDialog.UnsavedTests
+            isSigningOut = false
         }
     }
 
@@ -204,7 +220,12 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SettingsSection(title = "Account") {
+                if (isGuest) {
+                    GuestAccountSection(
+                        onSignInClick = onSignInClick,
+                        onEraseClick = { dialog = DeleteAccountDialog.Confirm }
+                    )
+                } else SettingsSection(title = "Account") {
                     Text(
                         text = userEmail ?: "Signed in",
                         style = MaterialTheme.typography.bodyMedium
@@ -257,8 +278,12 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-                        Text("Sign Out")
+                    OutlinedButton(
+                        onClick = { signOut(force = false) },
+                        enabled = !isSigningOut,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (isSigningOut) "Saving your tests…" else "Sign Out")
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(
@@ -328,7 +353,7 @@ fun SettingsScreen(
                         )
                     } else {
                         Text(
-                            text = "You've used ${usageState.effectiveUsedToday} of ${UsageState.DAILY_LIMIT} free practice tests today, no ads.",
+                            text = "${freeTestsLeftLabel(usageState.freeTestsRemainingToday)}. You get ${UsageState.DAILY_LIMIT} every day, with no ads.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -391,13 +416,38 @@ fun SettingsScreen(
 
         when (val current = dialog) {
             is DeleteAccountDialog.None -> Unit
-            is DeleteAccountDialog.Confirm -> AlertDialog(
+            is DeleteAccountDialog.UnsavedTests -> AlertDialog(
                 onDismissRequest = { dialog = DeleteAccountDialog.None },
-                title = { Text("Delete your account?") },
+                title = { Text("Some tests aren't saved yet") },
                 text = {
                     Text(
-                        "This permanently deletes your account, your email, and your saved progress. " +
-                            "This can't be undone."
+                        "Your latest practice tests haven't been saved to your account. If you sign out " +
+                            "now, they will be lost. Connect to the internet and try again to keep them."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { signOut(force = true) }) {
+                        Text("Sign Out Anyway", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = DeleteAccountDialog.None }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+            is DeleteAccountDialog.Confirm -> AlertDialog(
+                onDismissRequest = { dialog = DeleteAccountDialog.None },
+                title = { Text(if (isGuest) "Erase your data?" else "Delete your account?") },
+                text = {
+                    Text(
+                        if (isGuest) {
+                            "This permanently erases your practice tests, favourites, flash card progress and " +
+                                "test date. This can't be undone."
+                        } else {
+                            "This permanently deletes your account, your email, and your saved progress. " +
+                                "This can't be undone."
+                        }
                     )
                 },
                 confirmButton = {
@@ -406,7 +456,7 @@ fun SettingsScreen(
                             attemptDelete(onNeedsReauth = { dialog = DeleteAccountDialog.Reauth() })
                         }
                     ) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text(if (isGuest) "Erase" else "Delete", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
@@ -422,7 +472,7 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.height(24.dp))
                         Spacer(modifier = Modifier.width(16.dp))
-                        Text("Deleting your account…")
+                        Text(if (isGuest) "Erasing your data…" else "Deleting your account…")
                     }
                 }
             )
@@ -486,6 +536,31 @@ fun SettingsScreen(
                 },
                 onDismiss = { showDatePicker = false }
             )
+        }
+    }
+}
+
+@Composable
+private fun GuestAccountSection(onSignInClick: () -> Unit, onEraseClick: () -> Unit) {
+    SettingsSection(title = "Account") {
+        Text(text = "Guest", style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "You don't need an account to study. With one, you keep your progress if you change phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(onClick = onSignInClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Sign in or create account")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(
+            onClick = onEraseClick,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Erase My Data")
         }
     }
 }

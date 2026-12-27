@@ -14,6 +14,10 @@ import androidx.room3.PrimaryKey
  * permanently. Comparing the signed-in uid against [ownerUid] is what stops
  * that.
  *
+ * [ownerUid] is a key from [com.truenorth.citizenshiptest.data.localHistoryOwnerKey]
+ * rather than always a bare uid: a guest's is marked, because a guest's history
+ * is kept when they sign in and another account's is not.
+ *
  * Known gap: a device that already had history when the app updated to schema 2
  * has [ownerUid] null, so whoever signs in first claims it. Closing that would
  * need ownership information the old schema never recorded. It requires a shared

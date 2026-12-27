@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
@@ -54,6 +56,8 @@ private enum class OnboardingStep { WELCOME, TEST_DATE, CALENDAR }
  */
 @Composable
 fun OnboardingDialog(
+    showSignInLink: Boolean,
+    onSignIn: () -> Unit,
     onSetTestDate: (Long) -> Unit,
     onDone: () -> Unit
 ) {
@@ -68,7 +72,10 @@ fun OnboardingDialog(
             shape = RoundedCornerShape(28.dp)
         ) {
             when (step) {
-                OnboardingStep.WELCOME -> WelcomeStep(onContinue = { step = OnboardingStep.TEST_DATE })
+                OnboardingStep.WELCOME -> WelcomeStep(
+                    onContinue = { step = OnboardingStep.TEST_DATE },
+                    onSignIn = onSignIn.takeIf { showSignInLink }
+                )
                 OnboardingStep.TEST_DATE -> TestDateStep(
                     onKnowDate = { step = OnboardingStep.CALENDAR },
                     onSkip = onDone
@@ -86,9 +93,9 @@ fun OnboardingDialog(
 }
 
 @Composable
-private fun WelcomeStep(onContinue: () -> Unit) {
+private fun WelcomeStep(onContinue: () -> Unit, onSignIn: (() -> Unit)?) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(28.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -121,6 +128,13 @@ private fun WelcomeStep(onContinue: () -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text("Let's dive in")
+        }
+        // For a returning user on a new phone. Small on purpose: nobody new
+        // should read this as a step they have to deal with.
+        if (onSignIn != null) {
+            TextButton(onClick = onSignIn) {
+                Text("I already have an account")
+            }
         }
     }
 }

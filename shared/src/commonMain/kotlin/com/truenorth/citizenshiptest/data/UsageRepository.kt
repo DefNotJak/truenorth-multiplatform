@@ -1,15 +1,23 @@
 package com.truenorth.citizenshiptest.data
 
 import dev.gitlive.firebase.Firebase
+import dev.gitlive.firebase.firestore.FirebaseFirestoreException
+import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toLocalDateTime
 
-// One free practice test per day - unlimited requires a paid pass.
-private const val DAILY_FREE_TESTS_LIMIT = 1
+// Free practice tests per day. Unlimited requires a paid pass. This is the only
+// place the number lives: the screens build their wording from it. The Android
+// repository has its own copy, so change both.
+private const val DAILY_FREE_TESTS_LIMIT = 3
+
+private const val PASS_CHECK_TIMEOUT_MILLIS = 10_000L
 
 private fun currentDateString(): String =
     Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
@@ -42,6 +50,11 @@ data class UsageState(
         get() = hasActiveSubscription || effectiveUsedToday < DAILY_FREE_TESTS_LIMIT
 }
 
+// Snapshots end with an error instead of a value when the listener loses its
+// permission, which is what happens as one user is swapped for another. The
+// screens belonging to the old user are on their way out, so there is nothing
+// to show and nothing to crash over. The same applies in the other repositories
+// that listen to the user document.
 class UsageRepository(uid: String) {
     private val docRef = Firebase.firestore.collection("users").document(uid)
 
@@ -55,6 +68,20 @@ class UsageRepository(uid: String) {
             privacyConsentGiven = snapshot.get<Boolean?>("privacyConsentGiven") ?: false,
             isLoaded = true
         )
+    }.catch { }
+
+    /**
+     * Whether this account has a pass right now according to the server, or null
+     * if the server could not be asked. Never answers from the cache, because
+     * the caller is about to charge someone.
+     */
+    suspend fun hasActivePassOnServer(): Boolean? = withTimeoutOrNull(PASS_CHECK_TIMEOUT_MILLIS) {
+        try {
+            val expiry = docRef.get(Source.SERVER).get<Long?>("subscriptionExpiresAtMillis")
+            expiry != null && expiry > nowMillis()
+        } catch (e: FirebaseFirestoreException) {
+            null
+        }
     }
 
     suspend fun setTestDate(millis: Long?, markOnboardingCompleted: Boolean = false) {

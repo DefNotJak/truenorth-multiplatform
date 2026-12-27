@@ -168,11 +168,20 @@ actual class BillingRepository {
 
     actual suspend fun queryExistingPurchases(): List<CompletedPurchase> {
         // StoreKit 1 has no pull-based "query purchases" API like Play's
-        // queryPurchasesAsync - the queue automatically redelivers any unfinished
-        // transactions to the observer once connect() registers it (at cold start
-        // and again on every relaunch), so reconciliation happens via
-        // purchaseUpdates instead of a separate explicit call here.
-        return emptyList()
+        // queryPurchasesAsync. It redelivers unfinished transactions to the
+        // observer when connect() registers it, once per launch, and
+        // purchaseUpdates carries them from there.
+        //
+        // Once is not enough any more. A purchase delivered while the user is a
+        // guest is left alone until they sign in, and nothing would deliver it
+        // again before the next launch. So this returns what the observer has
+        // seen and nobody has finished yet.
+        return transactionCache.map { (transactionId, transaction) ->
+            CompletedPurchase(
+                productId = transaction.payment.productIdentifier,
+                purchaseToken = transactionId
+            )
+        }
     }
 
     actual suspend fun consumePurchase(purchase: CompletedPurchase) {
