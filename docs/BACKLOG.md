@@ -179,11 +179,6 @@ number. If it works, item 3 is finished.
 
 ## Unscheduled
 
-### Google Play: declare trader status by February 1, 2027 (owner only)
-
-Play Console, Home, "Declare your trader status". Google says apps are removed
-from Google Play without it. Only the account owner can answer. Seen 2026-12-27.
-
 - **Test the guest flow end to end on real devices.** Debug builds cannot reach
   Firebase, so guest start, linking, signing in to an existing account and buying
   as a guest have only been covered by unit tests. Android: from the internal
