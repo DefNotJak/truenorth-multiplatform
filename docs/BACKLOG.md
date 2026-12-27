@@ -179,7 +179,25 @@ number. If it works, item 3 is finished.
 
 ## Unscheduled
 
-- **App Store description still says test scores stay on the device.** Under a
+- **Test the guest flow end to end on real devices.** Debug builds cannot reach
+  Firebase, so guest start, linking, signing in to an existing account and buying
+  as a guest have only been covered by unit tests. Android: from the internal
+  testing track. iOS: from TestFlight, including the second Apple confirmation
+  for a returning user. The Android `MigrationTest` ran on an emulator only; run
+  it on the Galaxy A5 too.
+- **New store screenshot for the free tier.** The current one reads "1 Free Test
+  Daily" and shows the old Settings text. It was removed from the landing page on
+  2026-12-27 but is still in the Play listing, and probably in the App Store one.
+- **Deleting an account erases the data before checking the sign-in is recent.**
+  If Firebase then asks for the password, the data is already gone and the account
+  is not. People who signed in with Google or Apple are also asked for a password
+  they do not have. Found 2026-12-27 while adding guest erase, which is not
+  affected. In both repositories.
+- **The landing page says "iPhone and iPad".** The app is iPhone only.
+- **App Store description still says test scores stay on the device.** Fix is
+  prepared: the replacement description for 1.1 is in
+  `TrueNorth Marketing/release-1.0.9-store-text.md`. Remove this item once 1.1 is
+  live. Under a
   heading called PRIVACY: "We never sell your data, and your quiz scores stay
   on your device." Untrue since cross-device sync shipped, which is in 1.0
   build 6. Raised before release on 2026-12-15 and the owner decided to ship
@@ -206,7 +224,10 @@ number. If it works, item 3 is finished.
 - **Passwordless email link sign-in.** Smaller than Google was, and the right
   next step for an audience studying on a phone who would rather not keep a
   password. Deferred until Google has run in production for a while.
-- **CI.** A GitHub Actions workflow running `compileCommonMainKotlinMetadata`,
+- **CI.** More useful than before: since December 2026 Windows Smart App Control
+  blocks the iOS compile on the owner's PC, so there is no local check left. A
+  temporary workflow proved it works on `ubuntu-latest` in about three minutes.
+  A GitHub Actions workflow running `compileCommonMainKotlinMetadata`,
   `compileKotlinIosSimulatorArm64` and `check` on every push. Free, because the
   repository is public. The argument for it is specific: the first iOS compile
   in September surfaced three bugs that had been sitting in the repo for weeks

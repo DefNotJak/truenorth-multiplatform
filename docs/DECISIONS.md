@@ -29,7 +29,7 @@ after entitlement is granted. Leaving them permanently owned means the store
 refuses to sell the same pass again once it expires.
 
 ### One free practice test per day
-*Approx. 2026-08*
+*Approx. 2026-08. Superseded 2026-12-27 by "Three free practice tests per day".*
 
 Enough to prove the app works and build a habit; not enough to prepare for the
 test. The counter is stored with the date it applies to, so any stored date
@@ -44,7 +44,7 @@ the test-day guide) stays free. The two features that only matter once you are
 seriously studying sit behind the pass.
 
 ### Sign-in is mandatory
-*Approx. 2026-07*
+*Approx. 2026-07. Superseded 2026-12-27 by "Guests first, an account only to pay".*
 
 Rejected: anonymous local-only use. Entitlement has to survive a reinstall, and
 without an account there is nothing to attach a pass to.
@@ -556,3 +556,106 @@ build rather than silently duplicating someone's test history.
 
 This decision expires when the Android app moves onto the shared module. At
 that point the copy should go, not be maintained.
+
+### Guests first, an account only to pay
+*2026-12-27, the owner's decision*
+
+The app opens straight into studying. An account is asked for only when someone
+taps a pass. For the first month the owner wants users, usage and reviews, not
+income, and a sign-in form in front of an app nobody has tried yet works against
+all three.
+
+A guest is a Firebase anonymous user, not a local-only mode. That gives them a
+uid, so every feature that already stores data under a uid keeps working and no
+security rule changes. Rejected: keeping guest data on the device only, which
+would have meant a second storage path for every feature.
+
+Paying still needs an account because a pass must survive a new phone, and on
+Apple a Non-Renewing Subscription has to be available on all of the user's
+devices.
+
+### Three free practice tests per day
+*2026-12-27, the owner's decision*
+
+Up from one. The owner expects to change it again, so it is one constant,
+`DAILY_FREE_TESTS_LIMIT`, and the in-app text is built from it.
+
+### A guest's history is kept, another account's is still wiped
+*2026-12-27*
+
+Extends "Local history is wiped when a different account signs in". A guest who
+signs in to an existing account is the same person on the same phone, so their
+tests are kept and uploaded to it.
+
+Whether the previous owner was a guest is stored as a `guest:` prefix inside the
+existing `sync_state.ownerUid`. Rejected: a new column, which needs another
+migration, and platform preferences, which can be restored from a backup without
+the database they describe.
+
+### The existing account wins a merge
+*2026-12-27*
+
+When a guest signs in to an account that already exists, lists are unioned and
+everything else keeps the account's value. The guest's free-test count is
+dropped, so signing in can neither use up nor refill the account's day. If the
+merge fails, the sign-in still succeeds: being locked out of a paid account is
+worse than losing a guest's favourites.
+
+### A lost session asks for sign-in instead of starting a guest
+*2026-12-27*
+
+If nobody is signed in, the user did not sign out, and the local history belongs
+to an account, the app shows the sign-in screen with a "Continue without an
+account" way past it. Starting a guest silently would wipe history that may never
+have been uploaded. This is the one place a sign-in screen can still appear first.
+
+### Signing out uploads first, and warns
+*2026-12-27*
+
+Signing out now leads to a new guest, whose claim wipes the account's local
+history. So sign-out tries to upload for up to ten seconds, and if something is
+still only on this phone it asks before going on.
+
+### The store never opens on a guess
+*2026-12-27*
+
+After signing in to buy, the app checks whether that account already has a pass.
+If it does, it says so. If the check fails, it asks the person to tap the pass
+again. Charging someone twice is worse than one extra tap. A purchase the store
+reports while a guest is using the app is left unconsumed and granted once they
+sign in.
+
+### Apple asks twice for a returning user
+*2026-12-27*
+
+Firebase accepts an Apple token once, and the attempt to link it to the guest
+uses it up. Firebase attaches a fresh credential to that error, but GitLive does
+not expose it. The screen explains why it is asking again. Rejected: a Swift
+bridge for this one case.
+
+### Orphaned guests and the reset loophole are accepted
+*2026-12-27*
+
+Guests who uninstall or move to an existing account leave an unreachable
+anonymous user behind. Cleaning them up needs a backend. Firebase can delete
+anonymous users after 30 days, but **that must stay off**: it does not check for
+activity, so it would sign out guests who are still studying.
+
+Erasing data or reinstalling gives a new guest and three new tests. Closing that
+needs device fingerprinting, which this app will not do.
+
+### The iOS compile check ran on GitHub for this release
+*2026-12-27*
+
+`compileKotlinIosSimulatorArm64` used to run on the owner's Windows PC. Windows
+Smart App Control now blocks one of the Kotlin/Native libraries there. Turning
+that protection off cannot be undone without reinstalling Windows, so the compile
+ran on a temporary GitHub Actions branch, which was deleted afterwards. See the
+CI item in `docs/BACKLOG.md`.
+
+### Year labels follow the release, dated facts do not
+*2026-12-27, the owner's decision*
+
+This release goes out in January 2027, so "current as of 2026" in the test guide
+and "2026" in the store listings became 2027. Dates that record something that
+happened in 2026, such as the Governor General's installation, stay.

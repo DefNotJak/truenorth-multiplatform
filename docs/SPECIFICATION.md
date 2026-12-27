@@ -5,7 +5,9 @@ nobody, human or AI, has to infer a specification from the code or invent one
 from memory. If the code and this document disagree, that is a bug in one of
 them, and the disagreement should be resolved explicitly rather than guessed at.
 
-Last verified against the codebase: **2026-10-18**, commit `4d2eaf4`.
+Last verified against the codebase: **2026-12-27**, for the guest mode change
+(iOS 1.1 build 7, Android 1.0.9). Sections not touched by it were last verified
+on 2026-10-18, commit `4d2eaf4`.
 
 Everything below was read out of the source, not recalled.
 
@@ -156,6 +158,7 @@ Routes are defined in `navigation/Routes.kt`.
 | `info` | How the Real Test Works | Free |
 | `settings` | Theme, account, feedback, about | Free |
 | `paywall` | Pass comparison and purchase | Free |
+| `sign_in` | Sign in or create an account, reached from the paywall, Settings or onboarding | Free |
 
 **`SMART_REVIEW` is not a NavHost destination.** It exists as a route string
 only so it can sit as an ordinary row in the Home menu list; `AppNavHost`
@@ -207,6 +210,11 @@ Theme mode, test date, subscription status, feedback (a `mailto:` link via
 `LocalUriHandler`, not a platform intent), account deletion, and the
 non-affiliation disclaimer.
 
+The Account section depends on who is using the app. An account holder sees their
+email, Sign Out and Delete Account. A guest sees "Guest", "Sign in or create
+account" and "Erase My Data", and no Sign Out, because signing a guest out would
+throw their progress away with no way back.
+
 ### Dialogs
 
 `OnboardingDialog`, `PrivacyConsentDialog`, `TestDatePickerDialog`,
@@ -216,14 +224,20 @@ non-affiliation disclaimer.
 
 ## 5. Free versus paid
 
-**One free practice test per day** (`DAILY_FREE_TESTS_LIMIT = 1`). The counter is
+**Three free practice tests per day** (`DAILY_FREE_TESTS_LIMIT = 3` in
+`UsageRepository.kt`, in both repositories). That constant is the only place the
+number lives: the text on the paywall and in Settings is built from it by
+`FreeTierText.kt`. Store listings, the landing page and the support page state
+the number in words and have to be changed by hand.
+
+The counter is
 stored alongside the date it applies to, and any stored date other than today is
 treated as zero used, so the allowance resets at local midnight without needing a
 scheduled job.
 
 | Feature | Free | Paid |
 |---|---|---|
-| Practice Tests | 1 per day | Unlimited |
+| Practice Tests | 3 per day | Unlimited |
 | Flash Cards, all categories | Yes | Yes |
 | Progress tracking | Yes | Yes |
 | Test date countdown | Yes | Yes |
@@ -299,6 +313,26 @@ deliberately per-install because an app-review prompt is a device concern).
 ---
 
 ## 7. Billing implementation
+
+### Buying needs an account
+
+A guest can look at the paywall but not buy. Tapping a pass opens the sign-in
+screen first, with one line saying why: the pass is saved to the account, so it
+survives a change of phone. The tapped product is held in `App.kt` (iOS and
+shared) or `MainActivity.kt` (Android), above the per-user screen tree, because
+signing in to an existing account changes the uid and rebuilds that tree.
+
+After sign-in `actionForPendingPurchase()` decides what happens:
+
+| Situation | Result |
+|---|---|
+| Still a guest, or prices not loaded yet | Wait |
+| The account already has an active pass | Say so, do not open the store |
+| Whether it has a pass cannot be checked | Ask them to tap the pass again |
+| Otherwise | Open the store for the pass they tapped |
+
+`handlePurchases()` does nothing for a guest. A purchase the store reports while
+a guest is using the app stays unconsumed and is granted once they sign in.
 
 `BillingRepository` is an `expect class` with a store-agnostic surface:
 `connect()`, `queryProductPrices()`, `launchPurchase()`,
@@ -376,6 +410,21 @@ merge to the union instead of duplicating.
 4. **`sync_state.ownerUid` is checked before anything uploads.** Otherwise one
    person's history goes into another person's account.
 
+**Who keeps the local history** (`LocalHistoryOwner.kt`, identical in both
+repositories). `ownerUid` holds the uid for an account and `guest:` plus the uid
+for a guest, so no schema change was needed.
+
+| Recorded owner | Now using the app | Local history |
+|---|---|---|
+| Nobody | Anyone | Kept |
+| The same user, guest or upgraded | Same uid | Kept |
+| A guest | Any other user | Kept, all of it marked for upload to that user |
+| An account | Any other user | Wiped |
+
+The claim runs under a mutex before the first upload of a session, whichever of
+the two callers gets there first. Signing out uploads first, and asks before
+continuing if something could not be uploaded.
+
 **Account deletion** must call `deleteAllCloudHistory()` before deleting the
 user document. Firestore does not cascade.
 
@@ -392,25 +441,67 @@ literal in both test suites. Changing one side means changing the other.
 ## 8. Authentication
 
 
-Email and password via Firebase Auth, plus Sign in with Google on Android.
-**Sign-in is mandatory**; `App.kt` shows `AuthScreen` whenever the current user
-is null, and `AppNavHost` otherwise.
+Email and password, Google (both platforms) and Apple (iOS), via Firebase Auth.
+**No sign-in is needed to use the app. An account is needed only to buy a pass.**
 
-`AuthRepository` covers sign-up, sign-in, Google sign-in, password reset, email
-verification, reload, sign-out, account deletion and re-authentication.
+Everyone has a Firebase user. Someone who has not signed in has an anonymous
+one, called a **guest** everywhere in the code. A guest has a uid like anyone
+else, which is why the daily counter, favourites, flash cards, test date,
+consent, history sync and question reports all work without a special case. The
+Firestore rules needed no change either: they only compare uids.
+
+This depends on the **Anonymous** provider being enabled in Firebase
+Authentication. Without it every new install stops at the guest start screen.
+
+### Guest start
+
+`App.kt` shows `GuestStartScreen` whenever the current user is null, and
+`AppNavHost` otherwise. It waits for Firebase to report the restored session
+before creating a guest, because creating one replaces whoever is signed in. If
+it cannot reach Firebase it says "Connect to the internet to get started" with a
+Try again button. Firebase keeps the guest, so later launches skip all this and
+work offline.
+
+One case shows the sign-in screen instead: nobody is signed in, the user did not
+sign out, and the local history belongs to an account. That is a lost session,
+and starting a guest there would wipe history that may not have been uploaded.
+The screen has a "Continue without an account" way past it.
+
+### Upgrading a guest
+
+Signing in links the credential to the guest, so the uid stays the same and
+nothing moves. `linkOrSignIn()` handles the case where the credential already
+belongs to an account:
+
+1. Read the guest's favourites, reviewed flash cards, reported questions, test
+   date and consent flags, while the rules still allow it.
+2. Sign in to the existing account.
+3. Merge: lists are unioned, the test date is used only if the account has none,
+   and the account's free-test counter and pass are left alone.
+
+A failed merge does not fail the sign-in. Local test history follows the rule in
+section 7b.
+
+Apple needs a second confirmation in that case. Firebase accepts an Apple token
+once and the failed link uses it up, so the screen explains and asks again.
+
+Linking does not fire Firebase's auth state listener, so `AuthRepository` has its
+own refresh signal. Without it the app would say "Guest" until restarted.
+
+`AuthRepository` also covers password reset, email verification, reload,
+sign-out, account deletion and re-authentication. Signing out or deleting an
+account leads to a fresh guest.
 
 ### Sign in with Google
 
 `GoogleSignIn` is an `expect class` with the usual `rememberGoogleSignIn()`
 companion. The Android actual uses Credential Manager
 (`androidx.credentials` plus `googleid`), not the deprecated
-`GoogleSignInClient`. The iOS actual reports `isAvailable = false` and throws
-if called, and `AuthScreen` leaves the button out entirely when it is false.
+`GoogleSignInClient`. The iOS actual goes through a Swift bridge, described
+below. `AuthScreen` leaves the button out entirely when `isAvailable` is false.
 
-That is deliberate and not an oversight: under App Store review guideline 4.8,
-an iOS app that offers Google sign-in must also offer Sign in with Apple, so
-the two have to ship together. Adding Google to iOS without Apple would fail
-review.
+Google and Apple have to ship together on iOS: under App Store review guideline
+4.8, an iOS app that offers Google sign-in must also offer Sign in with Apple.
 
 Three pieces of configuration sit outside the code, and none of them fail
 loudly:
@@ -438,8 +529,8 @@ accounts on 2026-11-03.
 `AppleSignIn` is an `expect class` shaped like `GoogleSignIn` with the
 platforms reversed: the iOS actual drives `ASAuthorizationController` from
 `AuthenticationServices`, and the Android actual reports `isAvailable = false`.
-`AuthScreen` shows each button only where its flag is true, so iOS gets Apple
-and email, Android gets Google and email, and the "or" divider appears
+`AuthScreen` shows each button only where its flag is true, so iOS gets Apple,
+Google and email, Android gets Google and email, and the "or" divider appears
 wherever either exists.
 
 No Swift and no extra package. `AuthenticationServices` is Objective-C, so
@@ -555,8 +646,18 @@ and Smart Review**. Smart Review is a **paid** feature, so a paying customer
 saw it empty on a new device with no explanation.
 
 Fixed in this app on 2026-11-01 (section 7b) and in the native Android app on
-2026-11-23, version 1.0.9. Both still need verifying on a real upgrade; see
-`docs/BACKLOG.md`.
+2026-11-23, version 1.0.9. The Android database upgrade is covered by an
+instrumented test in that repository.
+
+**Guests are the exception.** Nothing a guest does survives a new phone or a
+reinstall unless they sign in first.
+
+### The free limit can be reset by a guest
+
+Erasing data or reinstalling gives a new guest and three new tests. Accepted: the
+goal of guest mode is people using the app, and closing the gap would need device
+fingerprinting. Counting a free test also needs the network, so a test finished
+offline is not counted.
 
 **What still does not survive a phone change**, and is accepted: the flashcard
 last-viewed position, the saved practice test configuration, and the theme.
@@ -592,6 +693,12 @@ the Android target, and the logic under test is pure common code.
 needs a UIWindowScene that shared code cannot reach.
 
 ---
+
+### Orphaned guests
+
+A guest who signs in to an existing account, or uninstalls, leaves an anonymous
+Firebase user and its document behind. Nobody can reach them and they are small.
+Accepted.
 
 ## 11. Platform-specific gotchas
 
@@ -661,7 +768,7 @@ Android or the App Store on iOS. Check this whenever any of the four is edited.
 
 Update it in the same commit as any change to: the question bank's size or
 structure, where a piece of data is stored, the free/paid split, pricing or
-product IDs, the scoring or selection rules, or anything in section 10.
+product IDs, who needs an account and when, the scoring or selection rules, or anything in section 10.
 
 A specification that drifts from the code is worse than none, because it gets
 trusted.

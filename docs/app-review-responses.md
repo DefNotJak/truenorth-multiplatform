@@ -7,7 +7,13 @@
    receive. Both in-app purchases were marked **Ready for Review**, meaning Apple
    accepted them and is holding them until the app version clears.
 
-   Keep this file updated. Apple asks for the same information on every submission
+   > **For version 1.1 and later, do not paste the answers below as they are.** They
+> describe 1.0, where sign-in was required and there was one free test a day.
+> From 1.1 the app opens as a guest, gives three free tests a day and asks for
+> sign-in only before a purchase. The review notes for 1.1 are at the end of this
+> file.
+
+Keep this file updated. Apple asks for the same information on every submission
    until it is recorded in the App Review Information **Notes** field.
 
    ---
@@ -265,4 +271,39 @@ To reach the purchase flow: from Home tap "Smart Review" or "Favourite Questions
 
 PRICING NOTE
 In TestFlight the paywall may show USD while the purchase sheet shows CAD. This is a sandbox artifact. Prices come directly from SKProduct.price and SKProduct.priceLocale with nothing hardcoded, so each customer sees and is charged their own storefront price.
+```
+
+---
+
+## Review notes for 1.1 (guest mode)
+
+Replace the whole Notes field with this. The demo account in **Sign-In
+Information** stays as it is.
+
+```
+WHAT CHANGED IN 1.1
+The app no longer asks for an account to start. It opens directly into onboarding and all free features work as a guest. The free tier is now three practice tests a day instead of one.
+
+WHY SIGN-IN IS REQUIRED AT PURCHASE
+The two passes are Non-Renewing Subscriptions. Apple requires these to be available on all of the user's devices, so each pass is attached to an account. A guest who taps a pass is asked to sign in first (Sign in with Apple, Google, or email) with a line explaining why. The purchase sheet opens straight after. Nothing else in the app requires an account.
+
+HOW TO TEST
+1. Open the app. No sign-in is needed. Accept the privacy dialog, then skip or set a test date.
+2. From Home, tap Smart Review or Favourite Questions. Both are paid, so the paywall opens.
+3. Tap a pass. The sign-in screen opens. Use the demo account in Sign-In Information, or create an account.
+4. The StoreKit purchase sheet opens for the pass you tapped. If the account already has an active pass, the app says so and does not charge again.
+Returning users can also sign in from Settings, Sign in or create account.
+If you use Sign in with Apple with an Apple ID that already has an account in this app, Apple's sheet appears twice. The app explains this on screen.
+
+DELETING DATA
+Guests: Settings, Account, Erase My Data. Account holders: Settings, Account, Delete Account.
+
+ABOUT THE APP
+An independent study app for adults preparing for the Canadian citizenship knowledge test. Not affiliated with the Government of Canada or IRCC; the app, the listing, the privacy policy and the terms all say so. Questions are original wording by the developer, based on the public guide "Discover Canada". No legal or immigration advice. No user-generated content.
+
+EXTERNAL SERVICES
+Firebase Authentication (Google) for guest and account sign-in. Cloud Firestore (Google) for study progress, the daily free-test counter and pass expiry. Apple In-App Purchase for all payments. No ads, analytics SDKs, trackers or AI services.
+
+IN-APP PURCHASES
+1-Month Pass (truenorth_pass_1_month), 30 days. 3-Month Pass (truenorth_pass_3_month), 90 days. One-time, neither renews. A pass unlocks unlimited practice tests, Smart Review and Favourite Questions.
 ```
